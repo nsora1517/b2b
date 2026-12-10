@@ -1,5 +1,6 @@
 # Born2beRoot — 評価シート (日本語訳)
-
+ - 作成座席は2-6-6
+ 
 **対象:** ピア評価 (ディフェンス) 用の評価項目一覧
 
 ---
@@ -49,6 +50,21 @@
   いずれの場合も、`.vdi` ディスクファイルは他の評価のためにそのまま残り、署名は同一のまま保たれる。
 - ディフェンス前に**すでに起動している**仮想マシンは受け入れてはならない。
 - 評価対象の仮想マシンを起動する。
+
+**操作コマンド（ホスト側）**
+
+```bash
+# .vdi の署名を取り、signature.txt と突き合わせる
+sha1sum /goinfre/snagasak/vbox/born2beroot/born2beroot.vdi
+cat signature.txt
+
+# 差分で確認する場合
+diff <(sha1sum /goinfre/snagasak/vbox/born2beroot/born2beroot.vdi | awk '{print $1}') signature.txt
+
+# スナップショットが存在しないことの確認（出力が無ければスナップショット無し）
+VBoxManage snapshot born2beroot list
+```
+
 - 期待どおりに動作しない場合、または2つの署名が異なる場合、評価はここで終了する。
 
 ---
@@ -69,6 +85,14 @@
   - UFW vs firewalld
   - VirtualBox vs UTM
 
+
+**操作コマンド（ホスト側 / クローンしたリポジトリで）**
+
+```bash
+head -1 README.md              # 1行目の定型文とイタリック指定
+grep -n "^## \|^### " README.md  # セクション構成の一覧
+```
+
 これらの要素のいずれかが欠けている場合、評価はここで終了する。
 
 ---
@@ -86,6 +110,16 @@
 
 ディフェンス中、スクリプトが **10分ごと**に情報を表示しなければならない。その動作は後で詳しく確認する。
 
+**説明の材料になるコマンド**
+
+```bash
+cat /etc/os-release           # 選んだOSとバージョン
+apt --version                 # apt（Debian標準のフロントエンド）
+aptitude --version            # 未導入なら command not found になる
+sudo aa-status | head -3      # AppArmor が読み込んでいるプロファイル
+```
+
+
 説明が明確でない場合、評価はここで終了する。
 
 ---
@@ -99,6 +133,30 @@
 - 評価される学生の助けを借りて、**UFW サービスが起動している**ことを確認する。
 - 評価される学生の助けを借りて、**SSH サービスが起動している**ことを確認する。
 - 評価される学生の助けを借りて、選ばれた OS が **Debian または Rocky** であることを確認する。
+
+**操作コマンド**
+
+```bash
+# GUI が無いことの確認
+systemctl get-default         # graphical.target でも X が無ければ問題ない
+ls /usr/bin/X                 # No such file が正常
+dpkg -l | grep -c xserver     # 0 が正常
+
+# OS の確認
+cat /etc/os-release
+uname -a
+
+# ログインユーザーの確認（root でないこと）
+whoami
+id
+
+# サービスの稼働確認
+systemctl is-active ufw
+systemctl is-active ssh
+```
+
+起動時には暗号化パーティションの解錠パスフレーズが要求される。
+
 
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
@@ -118,6 +176,28 @@
 
 通常、**1つか2つの変更されたファイル**があるはずである。
 
+**操作コマンド**
+
+```bash
+# 既存ユーザーの所属確認
+getent passwd snagasak
+groups snagasak
+getent group sudo user42
+
+# 新しいユーザーを作成する（対話形式でパスワードを設定）
+sudo adduser <新ユーザー名>
+
+# ポリシーを設定しているファイル（この2つ）
+grep -E "^PASS_(MAX|MIN|WARN)" /etc/login.defs      # 有効期限
+grep pam_pwquality /etc/pam.d/common-password       # 複雑さ
+
+# 個々のユーザーへの適用状況
+sudo chage -l <新ユーザー名>
+```
+
+ポリシーに反するパスワードを入力すると `BAD PASSWORD:` から始まる理由が表示される。
+
+
 問題がある場合、評価はここで終了する。
 
 ---
@@ -127,6 +207,17 @@
 新しいユーザーができたので、評価される学生に、目の前で `evaluating` という名前のグループを作成し、そのユーザーに割り当ててもらう。最後に、そのユーザーが `evaluating` グループに所属していることを確認する。
 
 最後に、評価される学生に、このパスワードポリシーの**利点**、およびその実装の**利点と欠点**を説明してもらう。もちろん、「課題がそう求めているから」という回答は認められない。
+
+**操作コマンド**
+
+```bash
+sudo groupadd evaluating                        # グループを作る
+sudo usermod -aG evaluating <新ユーザー名>       # ユーザーを追加する
+getent group evaluating                         # メンバーを確認する
+```
+
+`-aG` の `-a` を省くと他の補助グループから外れてしまう点を説明できるとよい。
+
 
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
@@ -144,6 +235,26 @@
 - この部分は点数について議論する機会である。
 - 評価される学生は、LVM がどのように動作し、それが何であるかについて簡潔な説明をしなければならない。
 
+**操作コマンド**
+
+```bash
+# ホスト名の確認と変更
+hostname
+sudo hostnamectl set-hostname <評価者のログイン>42
+sudo nano /etc/hosts          # 127.0.1.1 の行も書き換える
+sudo reboot
+hostname                      # 再起動後に反映を確認
+
+# パーティションの確認
+lsblk
+sudo pvs                      # 物理ボリューム
+sudo vgs                      # ボリュームグループ
+sudo lvs                      # 論理ボリューム
+df -h
+sudo cryptsetup status sda5_crypt
+```
+
+
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
 ---
@@ -160,6 +271,33 @@
 - このフォルダ内のファイルの中身を確認する。sudo で使われたコマンドの履歴が見えるはずである。
 - 最後に、sudo 経由でコマンドを実行してみる。`/var/log/sudo/` フォルダ内のファイルが**更新されたか**確認する。
 
+**操作コマンド**
+
+```bash
+# 導入確認
+dpkg -l sudo | tail -1
+sudo -V | head -1
+
+# 新しいユーザーを sudo グループに割り当てる
+sudo usermod -aG sudo <新ユーザー名>
+getent group sudo
+
+# 課されたルールの実装
+sudo cat /etc/sudoers.d/born2beroot
+sudo visudo -c                       # 構文チェック
+
+# ログの確認
+sudo ls -l /var/log/sudo/
+sudo cat /var/log/sudo/sudo.log
+sudo sudoreplay -l                   # 入出力ログのセッション一覧
+sudo sudoreplay <TSID>               # 操作の再生
+
+# 実行してログが増えることを確認
+sudo ls /root
+sudo tail -5 /var/log/sudo/sudo.log
+```
+
+
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
 ---
@@ -175,6 +313,27 @@
 - **ポート 8080** を開く新しいルールを追加する。アクティブなルールを一覧表示して、それが追加されたことを確認する。
 - 最後に、評価される学生の助けを借りて、この新しいルールを**削除する**。
 
+**操作コマンド**
+
+```bash
+# 導入と稼働の確認
+dpkg -l ufw | tail -1
+systemctl is-active ufw
+systemctl is-enabled ufw
+sudo ufw status verbose              # 既定ポリシーと現在のルール
+
+# 8080 を開く
+sudo ufw allow 8080
+sudo ufw status numbered
+
+# 削除する（番号指定。削除すると以降の番号が繰り上がる）
+sudo ufw delete <番号>
+sudo ufw status numbered
+```
+
+IPv4 と IPv6 で行が分かれるため、8080 は2行できる。番号の大きい方から消す。
+
+
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
 ---
@@ -189,6 +348,22 @@
 - 仮想マシン内で SSH サービスが**ポート 4242 のみ**を使っていることを確認する。
 - 評価される学生の助けを借りて、SSH を使って**新しく作成したユーザー**でログインする。鍵を使ってもよいし、単純なパスワードでもよい。これは評価される学生次第である。
 - もちろん、課題に書かれているとおり、**root ユーザーでは SSH を使えない**ことを確認しなければならない。
+
+**操作コマンド**
+
+```bash
+# 仮想マシン側
+systemctl is-active ssh
+sudo ss -tlnp | grep ssh                                  # 4242 のみであること
+grep -E "^(Port|PermitRootLogin)" /etc/ssh/sshd_config
+```
+
+```bash
+# ホスト側（NAT のためポートフォワーディング 4242 -> 4242 を使用）
+ssh -p 4242 <新ユーザー名>@127.0.0.1      # ログインできる
+ssh -p 4242 root@127.0.0.1               # Permission denied になる
+```
+
 
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
@@ -210,6 +385,42 @@
 - 最後に、評価される学生は、**スクリプト自体を変更せずに**、サーバー起動時にスクリプトの実行が止まるようにしなければならない。
 - この点を確認するために、最後にもう一度サーバーを再起動する必要がある。
 - 起動時に、スクリプトが**同じ場所に存在**し、**権限が変わっておらず**、**変更されていない**ことを確認する必要がある。
+
+**操作コマンド**
+
+```bash
+# スクリプトの提示
+cat /usr/local/bin/monitoring.sh
+ls -l /usr/local/bin/monitoring.sh       # 権限 755、所有者 root
+sudo /usr/local/bin/monitoring.sh        # 手動実行して動的な値を見せる
+
+# cron の設定
+systemctl is-active cron
+sudo crontab -l
+```
+
+```bash
+# 1分ごとに変更する（分の欄を * にする）
+sudo crontab -e
+#   @reboot /usr/local/bin/monitoring.sh
+#   * * * * * /usr/local/bin/monitoring.sh
+```
+
+```bash
+# スクリプト本体を変更せずに起動時の実行を止める
+sudo crontab -e                          # 該当行の先頭に # を付ける
+# もしくは cron 自体を止める（影響範囲が広い）
+sudo systemctl disable --now cron
+```
+
+```bash
+# 再起動して、スクリプトが変更されていないことを確認する
+sha1sum /usr/local/bin/monitoring.sh     # 事前に控えておき、再起動後と比較する
+sudo reboot
+ls -l /usr/local/bin/monitoring.sh
+sha1sum /usr/local/bin/monitoring.sh
+```
+
 
 期待どおりに動作しない、または明確に説明されない場合、評価はここで終了する。
 
