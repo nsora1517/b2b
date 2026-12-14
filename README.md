@@ -104,6 +104,19 @@ VBoxManage snapshot born2beroot list
 | AppArmor の状態 | VM / 一般ユーザー | `systemctl is-active apparmor` |
 | ログイン中のユーザー | VM / 一般ユーザー | `whoami` |
 
+画面に絵を描く土台となるソフトには、従来からの **X（Xorg）** と、その後継で
+ある **Wayland** の2種類があります。`/usr/bin/X` が無いことは X が入っていない
+ことしか示さないため、両方が入っていないことを確かめるには導入済みパッケージを
+見ます。
+
+```bash
+ls /usr/bin/X                          # No such file が正常
+dpkg -l | grep -cE "xserver|wayland"   # 0 が正常
+```
+
+本機では両方とも `0` 件です。デスクトップ環境を選択せずにインストールしたため、
+画面を描く仕組みそのものが入っていません。
+
 AppArmor は、プログラムごとに触れてよいファイルを定めて動作を制限する仕組み
 です。Debian では標準で導入され、起動時から有効になっています。
 
