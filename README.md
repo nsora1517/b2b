@@ -53,12 +53,6 @@ ssh -p 4242 snagasak@127.0.0.1
 sha1sum /goinfre/snagasak/vbox/born2beroot/born2beroot.vdi
 ```
 
-この値を `signature.txt` に保存しています。一致するかどうかは `diff` で
-比較できます。
-
-```bash
-diff <(sha1sum /goinfre/snagasak/vbox/born2beroot/born2beroot.vdi | awk '{print $1}') signature.txt
-```
 
 スナップショットは作成していません。ホスト側で確認できます。
 
